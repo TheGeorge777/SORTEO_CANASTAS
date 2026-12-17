@@ -86,7 +86,7 @@ th{color:var(--ac);position:sticky;top:0;background:#0d2c4d}
   <label>Canastas<input type="number" id="n" min="1" value="1" style="width:90px"></label></div>
   <p class="mut" id="info"></p></div>
  <div class="c stage"><div class="garland" id="gar"></div><div class="big" id="big">🎁</div>
-  <div class="r" style="justify-content:center;margin-top:10px"><button class="b" id="go" onclick="sortear()">Sortear</button><button class="b s" onclick="resetW()">Reiniciar ganadores</button></div><div class="opts"><label><input type="checkbox" id="sfx" checked> 🔔 Campanitas y efectos</label><label><input type="checkbox" id="mus" onchange="toggleMus()"> 🎶 Música navideña</label><label><input type="checkbox" id="voz" checked> 🔊 Anunciar ganador con voz</label></div></div>
+  <div class="r" style="justify-content:center;margin-top:10px"><button class="b" id="go" onclick="sortear()">Sortear</button><button class="b s" id="pz" disabled onclick="togglePause()">⏸ Pausar</button><button class="b s" onclick="resetW()">Reiniciar ganadores</button></div><div class="opts"><label><input type="checkbox" id="sfx" checked> 🔔 Campanitas y efectos</label><label><input type="checkbox" id="mus" onchange="toggleMus()"> 🎶 Música navideña</label><label><input type="checkbox" id="voz" checked> 🔊 Anunciar ganador con voz</label></div></div>
  <div class="c"><b>Ganadores</b><div id="wins"></div></div>
 </div></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
@@ -192,22 +192,25 @@ function confetti(){if(RM)return;const cv=$('cf'),x=cv.getContext('2d');cv.width
   if(CF.length)requestAnimationFrame(f);else{cfRun=false;x.clearRect(0,0,cv.width,cv.height)}})()}
 
 /* ===== Sorteo ===== */
-async function sortear(){const P=pool();let k=Math.max(1,+$('n').value||1);const B=$('big');if(!P.length){B.textContent='Sin participantes';return}
+let PAUSED=false,ABORT=false;
+function togglePause(){PAUSED=!PAUSED;$('pz').textContent=PAUSED?'▶ Continuar':'⏸ Pausar'}
+async function waitPause(){while(PAUSED&&!ABORT)await new Promise(r=>setTimeout(r,150))}
+async function sortear(){PAUSED=false;ABORT=false;$('pz').disabled=false;$('pz').textContent='⏸ Pausar';const P=pool();let k=Math.max(1,+$('n').value||1);const B=$('big');if(!P.length){B.textContent='Sin participantes';return}
  k=Math.min(k,P.length);$('go').disabled=true;ac();window.__newW=true;
- for(let j=0;j<k;j++){const L=pool(),win=L[Math.floor(Math.random()*L.length)],N=26;
+ for(let j=0;j<k;j++){await waitPause();if(ABORT)break;const L=pool(),win=L[Math.floor(Math.random()*L.length)],N=26;
   B.classList.remove('reveal');B.classList.add('spin');
   for(let i=0;i<N;i++){const b=10*Math.pow(1-i/N,1.6)+1.2;/* borroso al inicio, se va aclarando */
    B.style.filter='blur('+b.toFixed(1)+'px)';B.textContent=L[Math.floor(Math.random()*L.length)].n;tick(i);
    await new Promise(r=>setTimeout(r,55+i*i*.55))}
   B.classList.remove('spin');B.style.filter='';B.textContent='🎉 '+win.n;void B.offsetWidth;B.classList.add('reveal');
   winSound();confetti();D.w.push(win);save();wins();info();
-  await new Promise(r=>setTimeout(r,900));duck(true);await speak('El ganador es '+win.n.toLowerCase());duck(false);await new Promise(r=>setTimeout(r,900))}
- window.__newW=false;$('go').disabled=false}
+  await new Promise(r=>setTimeout(r,900));duck(true);await speak('El ganador es '+win.n.toLowerCase());duck(false);await new Promise(r=>setTimeout(r,900));await waitPause()}
+ $('pz').disabled=true;$('pz').textContent='⏸ Pausar';PAUSED=false;window.__newW=false;$('go').disabled=false}
 function speak(t){return new Promise(res=>{try{if(!$('voz').checked||!window.speechSynthesis){res();return}
  const u=new SpeechSynthesisUtterance(t);u.lang='es-PE';u.rate=0.9;
  const v=speechSynthesis.getVoices().find(x=>/^es/i.test(x.lang));if(v)u.voice=v;
  const to=setTimeout(res,7000);u.onend=u.onerror=()=>{clearTimeout(to);res()};
  speechSynthesis.cancel();speechSynthesis.speak(u)}catch(e){res()}})}
-function resetW(){try{speechSynthesis.cancel()}catch(e){}D.w=[];save();wins();info();const B=$('big');B.classList.remove('reveal','spin');B.style.filter='';B.textContent='🎁'}
+function resetW(){ABORT=true;PAUSED=false;$('pz').disabled=true;$('pz').textContent='⏸ Pausar';try{speechSynthesis.cancel()}catch(e){}D.w=[];save();wins();info();const B=$('big');B.classList.remove('reveal','spin');B.style.filter='';B.textContent='🎁'}
 render();wins();
 </script></body></html>
